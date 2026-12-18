@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloom • My planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff8f7;background:radial-gradient(ellipse at 78% -10%,#ff9dba,transparent 58%),radial-gradient(circle at 0 70%,#cb426f,transparent 47%),linear-gradient(125deg,#9c214c,#671337);background-attachment:fixed;min-height:100vh;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1330px;margin:auto;display:grid;grid-template-columns:190px 1fr;gap:4%;padding:4vw 3vw}
+aside,article,dialog{background:linear-gradient(125deg,#ffffff26,#ffbbd012),#84133d44;border:1px solid #ffffff45;border-radius:24px;box-shadow:0 10px 35px #51082622,inset 0 1px #ffffff20;padding:22px}
+aside{background:#700e354d;padding:18px 12px}strong{display:block;font:italic bold 31px Georgia;margin:10px 6px 40px}
+button,input,textarea{font:inherit;color:inherit;border:0;border-radius:14px;padding:10px 13px;background:#ffffff18;cursor:pointer}
+button:hover{background:#ffffff42}button.active,.primary,.primary:hover{background:#fff0ed;color:#8f2146;box-shadow:0 4px 18px #ffcad52b}
+nav button{width:100%;text-align:left;margin-bottom:8px;background:transparent;font-weight:550}
+header,.row,h2{display:flex;align-items:center;gap:10px}header,h2{justify-content:space-between}header{flex-wrap:wrap;margin-bottom:26px}h1{font:normal clamp(36px,4vw,58px) Georgia;margin:4px 0;letter-spacing:-1.5px}
+small{font-size:12px;opacity:.88}header small{letter-spacing:2px;text-transform:uppercase}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.wide{grid-column:span 2}.full{grid-column:1/-1}h2{font-size:17px;margin:0 0 17px}h2 span:first-letter{color:#ffd8a9}
+.mini{padding:3px 9px;font-size:18px;border:1px solid #fff4;border-radius:50%}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:24px}.week button{padding:10px 0;background-color:#6f0b3029;border:1px solid #fff2}.week .active{background:#ffe6e8}.week b{display:block;font-size:19px}
+.line{border-top:1px solid #ffffff2b;padding:9px 0}.name{background:none;flex:1;text-align:left;padding:5px;overflow-wrap:anywhere}.done{text-decoration:line-through;opacity:.65}
+.check{padding:0;width:23px;height:23px;border-radius:50%;border:1.5px solid #ffe1eb;flex:none}
+.ring{margin:4px auto 12px;width:128px;height:128px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#ffebba var(--p),#ffffff26 0)}
+.ring b{background:#ac4167;border-radius:50%;width:110px;line-height:110px;font:32px/110px Georgia;text-align:center}
+.center{text-align:center}textarea,input{width:100%;cursor:text;background:#590d3026;resize:vertical}textarea{height:145px;line-height:1.8}::placeholder{color:#ffe1e7cc}
+.water{display:flex;gap:5px;margin:32px 0 20px}.water button{flex:1;padding:0;height:41px;border:1px solid #ffeded99;border-radius:5px 5px 10px 10px}.water .active{background:linear-gradient(#fff4 15%,#c9ebff 16%,#bfaaff)}
+dialog{background:#962849;color:white;width:min(410px,92vw)}dialog::backdrop{background:#39082088;backdrop-filter:blur(5px)}form .row{margin-top:20px;justify-content:end}
+footer{font-size:12px;opacity:.84}input[type=date]{width:145px;color-scheme:dark;cursor:pointer}
+@media(max-width:980px){main{display:block}aside{display:flex;align-items:center;margin-bottom:22px;overflow:auto;padding:8px}strong{margin:0 10px;font-size:23px;white-space:nowrap}nav{display:flex}nav button{white-space:nowrap;margin:0}section{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){section{display:block}article{margin-bottom:14px;padding:18px}.week{gap:3px}.week small{font-size:10px}main{padding:14px}aside{display:block}strong{margin:5px 10px 12px}nav{overflow:auto}nav button{padding:8px;font-size:13px}header{margin-bottom:16px}}
+</style>
+<main><aside><strong>✿ Bloom</strong><nav id="nav"></nav></aside><div><header><div><small id="dateLabel"></small><h1 id="heading"></h1></div><div class="row"><button onclick="move(-7)" aria-label="Previous week">‹</button><input aria-label="Choose date" type="date" id="picker" onchange="if(value)selectDay(value)"><button onclick="move(7)" aria-label="Next week">›</button></div></header>
+<div class="week" id="week"></div><section id="cards"></section><footer id="status">Saved in this browser only · Tap an item’s name to edit it.</footer></div></main>
+<dialog id="modal"><form id="editor"><h2 id="editTitle"></h2><input required maxlength="160" id="entry" aria-label="Item name" autofocus><div class="row"><button id="removeBtn" type="button">Delete</button><button type="button" onclick="modal.close()">Cancel</button><button class="primary">Save</button></div></form></dialog>
+<script>
+const key=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const today=()=>key(new Date()), date=s=>new Date(s+'T12:00:00')
+let day=today(),page=0,db={habits:['Morning stretch','Read for 15 minutes','Evening walk'].map((name,id)=>({name,id})),goals:[],days:{}}
+const warn=()=>statusBox.textContent='Storage unavailable. Changes will be lost when you close this page.'
+const statusBox=document.getElementById('status')
+try{db=JSON.parse(localStorage.getItem('bloom.v1'))||db}catch{warn()}
+function save(){try{localStorage.setItem('bloom.v1',JSON.stringify(db))}catch{warn()}}
+const daily=s=>db.days[s]??={tasks:[],checks:{},water:0,note:''}
+function shift(n){let d=date(day);d.setDate(d.getDate()+n);return key(d)}
+function move(n){day=shift(n);render()}
+function selectDay(s){day=s;if(page===1)page=0;render()}
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const names=['Today','My week','Habits','Goals','Notes'],labels={tasks:'Quick tasks',habits:'Daily habits',goals:'My goals'}
+const items=t=>t==='tasks'?daily(day).tasks:db[t]
+const checked=(t,x)=>t==='habits'?daily(day).checks[x.id]:x.done
+function toggle(t,i){let x=items(t)[i];if(t==='habits')daily(day).checks[x.id]=!checked(t,x);else x.done=!x.done;save();render()}
+function edit(t,i){
+let arr=items(t),x=arr[i]
+editTitle.textContent=(x?'Edit ':'Add ')+({tasks:'task',goals:'goal',habits:'habit'}[t])
+entry.value=x?.name||'';removeBtn.hidden=!x
+function finish(){save();modal.close();render()}
+removeBtn.onclick=()=>{if(confirm(t==='habits'?'Remove this habit from all days?':'Delete this item?')){arr.splice(i,1);finish()}}
+editor.onsubmit=e=>{e.preventDefault();let name=entry.value.trim();if(!name)return;if(x)x.name=name;else arr.push({name,id:Date.now()});finish()}
+modal.showModal();entry.focus()
+}
+function card(t,icon,cls=''){
+return `<article class="${cls}"><h2><span>${icon}　${labels[t]}</span><button class="mini" aria-label="Add to ${labels[t]}" onclick="edit('${t}')">+</button></h2>`+
+(items(t).map((x,i)=>`<div class="row line"><button aria-label="Toggle ${t} ${i+1}" aria-pressed="${!!checked(t,x)}" class="check ${checked(t,x)?'active':''}" onclick="toggle('${t}',${i})">${checked(t,x)?'✓':''}</button><button class="name ${checked(t,x)?'done':''}" onclick="edit('${t}',${i})">${esc(x.name)}</button></div>`).join('')||`<button style="width:100%;padding:28px 5px" onclick="edit('${t}')">${t==='tasks'?'＋ What’s on your mind?':t==='goals'?'＋ Set a goal':'＋ Start a habit'}</button>`)+'</article>'
+}
+function render(){
+let d=date(day),data=daily(day),days=Array.from({length:7},(_,i)=>shift(i-(d.getDay()+6)%7))
+let fmt=(s,opt)=>date(s).toLocaleDateString('en-US',opt)
+picker.value=day;dateLabel.textContent=fmt(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'})
+heading.textContent=(page?names[page]:day===today()?'My day':'Day planner')+' ✧'
+nav.innerHTML=names.map((n,i)=>`<button class="${page===i?'active':''}" onclick="page=${i};if(!page)day=today();render()">${['☀','▦','♡','☆','✎'][i]}　${n}</button>`).join('')
+week.innerHTML=days.map(s=>`<button class="${s===day?'active':''}" onclick="selectDay('${s}')"><small>${fmt(s,{weekday:'short'})}</small><b>${date(s).getDate()}</b></button>`).join('')
+let total=data.tasks.length+db.habits.length,count=data.tasks.filter(x=>x.done).length+db.habits.filter(x=>checked('habits',x)).length,p=Math.round(count*100/(total||1))
+let progress=`<article class="center"><h2>✦　Daily progress</h2><div class="ring" style="--p:${p}%"><b>${p}%</b></div>${count} of ${total} tasks & habits</article>`
+let water=`<article><h2>♧　Water tracker</h2><div class="water">${Array.from({length:8},(_,i)=>`<button aria-label="${i+1} glasses" class="${i<data.water?'active':''}" onclick="daily(day).water=${data.water===i+1?i:i+1};save();render()"></button>`).join('')}</div>${data.water} / 8 glasses</article>`
+let notes=`<article class="${page?'full':''}"><h2>✎　Daily notes</h2><textarea aria-label="Daily notes" style="height:${page?350:145}px" placeholder="Ideas, reminders, little wins…" oninput="daily(day).note=this.value;save()">${esc(data.note)}</textarea></article>`
+cards.innerHTML=page===1?days.map(s=>`<article><h2><button onclick="selectDay('${s}')">${fmt(s,{weekday:'short',month:'short',day:'numeric'})} ↗</button></h2>${daily(s).tasks.map(x=>'<div class="line" style="overflow-wrap:anywhere">'+(x.done?'✓ ':'○ ')+esc(x.name)+'</div>').join('')||'No tasks yet'}</article>`).join(''):page===2?card('habits','♡','full'):page===3?card('goals','☆','full'):page===4?notes:progress+card('tasks','☑','wide')+card('habits','♡')+water+card('goals','☆')+notes.replace('class=""','class="full"')
+}
+render()
+</script></html>
